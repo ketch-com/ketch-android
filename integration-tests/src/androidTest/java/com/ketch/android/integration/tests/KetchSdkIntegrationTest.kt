@@ -180,6 +180,7 @@ class KetchSdkIntegrationTest {
         scenario.onActivity { activity ->
             activity.setTestMode(object : MainActivity.TestEventListener {
                 override fun onWillShowExperience(type: WillShowExperienceType) {
+                    if (willShowEventReceived) return
                     willShowEventReceived = true
                     receivedExperienceType = type
                     showLatch.countDown()

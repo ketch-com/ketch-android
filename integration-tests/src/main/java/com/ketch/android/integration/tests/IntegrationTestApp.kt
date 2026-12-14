@@ -220,6 +220,7 @@ class IntegrationTestApp : Application() {
 
     fun updateIdentitiesWithUniqueValue() {
         val uniqueId = java.util.UUID.randomUUID().toString()
+        ketch.clearIdentities()
         ketch.setIdentities(mapOf("aaid" to uniqueId))
         Log.d(TAG, "Updated identities with unique ID: $uniqueId")
     }
