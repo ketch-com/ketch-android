@@ -45,7 +45,7 @@ Run before considering any change complete:
 
 ## Versioning & Publishing
 
-- Versions live in root `build.gradle` `buildConfig` (`versionCode`, `versionName`) and are duplicated in `ketchsdk/build.gradle` (`version = '3.0'` in the `maven-publish` block).
+- Releases are named by their git tags (e.g. `5.1.0`), created by hand as GitHub releases. The `versionCode`/`versionName` in root `build.gradle` `buildConfig` and `version = '3.0'` in `ketchsdk/build.gradle`'s `maven-publish` block are not updated per release.
 - Publishing is **JitPack on-demand**: there is no GitHub Actions publish workflow. A consumer requesting `com.github.ketch-com:ketch-android:<tag|branch-SNAPSHOT|commit>` triggers JitPack to build that ref. Each version is isolated by git ref, so beta tags/branches never affect stable consumers.
 - When changing the public API, update `README.md` and run `./gradlew :dokkaGenerate`.
 
