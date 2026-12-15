@@ -121,6 +121,10 @@ class Ketch private constructor(
     // When true, the next dialog dismissal retains the WebView instead of destroying it
     private var retainWebViewOnDismiss = false
 
+    // True from a cold WebView load until its tag reports config (or the WebView is torn down)
+    @Volatile
+    private var bootInFlight = false
+
     // Deferred trigger() call, fired once a cold-booted WebView's tag finishes loading
     @Volatile
     private var pendingTrigger: PendingTrigger? = null
@@ -855,6 +859,7 @@ class Ketch private constructor(
         if (isChangingConfigurations) return
 
         if (!isShowingExperience) {
+            if (bootInFlight) return
             // Release a retained WebView (and its Activity context) when its owner leaves for another
             // Activity, rather than waiting for onDestroy. A plain background keeps the same foreground.
             val foreground = tracker?.current?.get()
@@ -924,6 +929,15 @@ class Ketch private constructor(
         if (host !== destroyedActivity) return
         Log.d(TAG, "Tearing down WebView owned by ${host.javaClass.simpleName}")
         cleanupWebView()
+    }
+
+    private fun releaseIfOwnerLeft(webView: KetchWebView) {
+        synchronized(lock) {
+            if (isShowingExperience || webView !== activeWebView) return
+            val host = activeWebViewHost?.get() ?: return
+            val foreground = tracker?.current?.get()
+            if (foreground != null && foreground !== host) tearDownWebViewIfOwnedBy(host)
+        }
     }
 
     private fun resetShowingState(dismissStatus: HideExperienceStatus) {
@@ -1029,6 +1043,7 @@ class Ketch private constructor(
             }
             cleanupWebView()
             loadedSignature = signature
+            bootInFlight = true
             return createWebView(shouldRetry, synchronousPreferences)
         }
     }
@@ -1046,6 +1061,7 @@ class Ketch private constructor(
         activeWebViewHost = null
         loadedSignature = null
         pendingTrigger = null
+        bootInFlight = false
     }
 
     private fun createWebView(shouldRetry: Boolean = false, synchronousPreferences: Boolean = false): KetchWebView? {
@@ -1143,15 +1159,22 @@ class Ketch private constructor(
 
                 override fun onConfigUpdated(config: KetchConfig?) {
                     this.config = config
+                    // A replaced WebView's late callback must not clear the replacement's boot
+                    if (webView === activeWebView) {
+                        bootInFlight = false
+                    }
 
                     this@Ketch.listener?.onConfigUpdated(config)
 
-                    pendingTrigger?.let { pending ->
+                    val pending = pendingTrigger
+                    pending?.let {
                         pendingTrigger = null
-                        webView.trigger(pending.triggerName, pending.functionName, pending.optionsJson)
+                        webView.trigger(it.triggerName, it.functionName, it.optionsJson)
                     }
 
                     if (!showConsent) {
+                        // onHostStopped skipped the release while booting; do it now if the owner left
+                        if (pending == null) releaseIfOwnerLeft(webView)
                         return
                     }
                     showConsentPopup()
