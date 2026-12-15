@@ -14,7 +14,7 @@ with the [application property](https://app.ketch.com/deployment/applications) c
 ### 1. Using sources
 
 1. Copy and paste ketchsdk module to your project
-2. Add "include ':ketchsdk'" to settings.graddle
+2. Add "include ':ketchsdk'" to settings.gradle
 3. Add dependency into your main module:
 
 ```gradle
@@ -212,9 +212,49 @@ The same `ketch` instance can be used from other Activities in your app. When th
 
 ## Local Development Setup
 
-If you're developing or modifying the SDK and want to test your changes with the sample app, you can use Gradle's composite builds feature to link them together.
+### Development environment
+
+The build needs JDK 17 and an Android SDK with platform android-36 (`compileSdk` in the root `build.gradle`).
+Android Studio installs both. Without it, on macOS with Homebrew:
+
+```sh
+brew install openjdk@17
+brew install --cask android-commandlinetools
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
+export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
+sdkmanager --licenses
+sdkmanager "platforms;android-36"
+```
+
+Put the two `export` lines in your shell profile.
+
+### Running the tests
+
+Unit tests run on the JVM and need no device:
+
+```sh
+./gradlew :ketchsdk:testDebugUnitTest
+```
+
+The integration tests in `integration-tests/` run on a device or emulator. They load configuration from the live Ketch CDN (org `ketch_samples`, property `android`).
+To create an emulator from the command line (the image shown is for Apple Silicon; use `x86_64` on Intel):
+
+```sh
+sdkmanager "emulator" "platform-tools" "system-images;android-36;google_apis;arm64-v8a"
+avdmanager create avd -n ketch-android-36 -k "system-images;android-36;google_apis;arm64-v8a" -d pixel_9a
+$ANDROID_HOME/emulator/emulator -avd ketch-android-36 &
+make test-integration
+```
+
+The full suite takes 6 to 9 minutes. `make test-integration-class CLASS=<fully qualified class name>` runs one class. See `integration-tests/README.md` for more.
+
+### Running the sample apps
+
+With a device or emulator connected, `make run-standard`, `make run-compose` and `make run-integration-test-app` install that app, launch it, and stream the SDK's logs. `make help` lists every target.
 
 ### Setting up the Sample App for Local Development
+
+If you're developing or modifying the SDK and want to test your changes with the sample app, you can use Gradle's composite builds feature to link them together.
 
 1. Clone both repositories:
    - Ketch Android SDK: `git clone https://github.com/ketch-com/ketch-android.git`
@@ -253,6 +293,12 @@ After changing a dependency version or a pin in `ext.securityPins`, regenerate t
 
 ```
 ./gradlew dependencies :ketchsdk:dependencies :integration-tests:dependencies :sample-app-standard:dependencies :sample-app-compose:dependencies --write-locks
+```
+
+To change the Gradle version, update the wrapper and its checksum together. Gradle publishes the checksum at `https://services.gradle.org/distributions/gradle-<version>-bin.zip.sha256`.
+
+```
+./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <sha256>
 ```
 
 ## Developer's Documentations
@@ -531,4 +577,4 @@ This repository includes sample apps demonstrating single-instance initializatio
 - `sample-app-standard/` — View-based sample with `MainActivity` and `SecondActivity`
 - `sample-app-compose/` — Jetpack Compose sample with the same pattern
 
-We also provide a complete sample app in our samples repository: [here](https://github.com/ketch-sdk/ketch-samples/tree/main/ketch-android/Android%20Native%20SDK%20Sample)
+We also provide a complete sample app in our samples repository: [here](https://github.com/ketch-sdk/ketch-samples/tree/main/ketch-android/sdk/ketch-android-sample)
