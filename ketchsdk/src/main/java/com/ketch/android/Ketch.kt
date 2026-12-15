@@ -931,6 +931,15 @@ class Ketch private constructor(
         cleanupWebView()
     }
 
+    private fun releaseIfOwnerLeft(webView: KetchWebView) {
+        synchronized(lock) {
+            if (isShowingExperience || webView !== activeWebView) return
+            val host = activeWebViewHost?.get() ?: return
+            val foreground = tracker?.current?.get()
+            if (foreground != null && foreground !== host) tearDownWebViewIfOwnedBy(host)
+        }
+    }
+
     private fun resetShowingState(dismissStatus: HideExperienceStatus) {
         retainWebViewOnDismiss = false
         cleanupWebView()
@@ -1150,16 +1159,22 @@ class Ketch private constructor(
 
                 override fun onConfigUpdated(config: KetchConfig?) {
                     this.config = config
-                    bootInFlight = false
+                    // A replaced WebView's late callback must not clear the replacement's boot
+                    if (webView === activeWebView) {
+                        bootInFlight = false
+                    }
 
                     this@Ketch.listener?.onConfigUpdated(config)
 
-                    pendingTrigger?.let { pending ->
+                    val pending = pendingTrigger
+                    pending?.let {
                         pendingTrigger = null
-                        webView.trigger(pending.triggerName, pending.functionName, pending.optionsJson)
+                        webView.trigger(it.triggerName, it.functionName, it.optionsJson)
                     }
 
                     if (!showConsent) {
+                        // onHostStopped skipped the release while booting; do it now if the owner left
+                        if (pending == null) releaseIfOwnerLeft(webView)
                         return
                     }
                     showConsentPopup()
