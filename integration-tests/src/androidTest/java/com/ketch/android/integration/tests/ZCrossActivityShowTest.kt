@@ -88,6 +88,7 @@ class ZCrossActivityShowTest : LeakCheckedInstrumentedTest() {
             }
 
             override fun onWillShowExperience(type: WillShowExperienceType) {
+                if (willShowEventReceived) return
                 willShowEventReceived = true
                 receivedExperienceType = type
                 showLatch.countDown()
